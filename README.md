@@ -8,8 +8,7 @@ So must its value. A payload is a `vt@ype`, so a linear value (a
 consumer take it. wasm has no garbage collector: a boxed value nobody
 frees is leaked, so a payload with anything to free is a `datavtype`,
 never a boxed `datatype`. A value no consumer takes (the promise let go
-before or after it resolved) is given to `dispose`, which each payload
-type implements.
+before or after it resolved) is given to its disposer, which frees it.
 
 A promise moves through three states tracked at the type level:
 **Pending -> Resolved -> Chained**. The `resolver` is a write-once handle
@@ -18,23 +17,24 @@ any state is written `{s:$P.promise_state}`.
 
 ## Disposing a value nobody took
 
-Each payload type implements it once, beside the type, before the first
-function that puts one in a promise (ATS2 resolves template instances in
-file order). promise implements it for `int`, `Int` and `bool`, which
-have nothing to free:
+A payload with anything to free comes with a disposer next to its
+declaration, passed where the promise is made (`create_with_disposer`,
+`resolved_with_disposer`, `ret_with_disposer`). It frees every part of
+the value, a list or a tree by a loop or a recursion with a termination
+metric, and no module implements `dispose`:
 
 ```
 datavtype reading = Reading of int
 
-implement $P.dispose<reading>(reading) = let
+fn free_reading (reading: reading): void = let
   val+ ~Reading(_) = reading
 in () end
+
+val @(p, r) = $P.create_with_disposer<reading>(free_reading)
 ```
 
-`create`, `resolved` and `ret` read `dispose<a>` where the value enters
-and keep it with the promise as a function pointer, so a consumer in
-another module (one that only calls `finish` or `discard`) never
-instantiates it.
+`create`, `resolved` and `ret` read the template `dispose<a>` instead
+(deprecated, removal bats-lang/promise#76).
 
 ### Consumption
 

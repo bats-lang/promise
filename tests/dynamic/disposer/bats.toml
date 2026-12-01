@@ -1,0 +1,6 @@
+[package]
+name = "disposer"
+kind = "bin"
+
+[dependencies]
+"promise" = ""

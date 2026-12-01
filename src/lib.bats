@@ -3,8 +3,11 @@
    payload is a vt@ype, so a linear value (a datavtype, a blob) rides a
    promise and is given to exactly one consumer. A value no consumer
    takes (the promise discarded before it resolved, or resolved and
-   then discarded) is given to dispose, which each payload type
-   implements; a non-linear payload's dispose does nothing. *)
+   then discarded) is given to a disposer, which frees it. The forms
+   with a _with_disposer name take the disposer as an argument (the
+   convention: promise-disposer, keyword in CLAUDE.md); the forms
+   without it read the template dispose, which each payload type
+   implements (deprecated, removal bats-lang/promise#76). *)
 (* State machine: Pending -> Resolved -> Chained *)
 
 #include "share/atspre_staload.hats"
@@ -31,7 +34,14 @@
 
 #pub absvtype resolver(a:vt@ype)
 
-(* Frees a payload no consumer took. Each payload type implements it:
+(* promise-disposer: frees a payload no consumer took. A plain function
+   (-<fun1>: no closure, so it holds no linear resource and runs the same
+   wherever the promise is consumed) whose linear parameter the type
+   checker makes it consume. *)
+#pub typedef promise_disposer(a:vt@ype) = (a) -<fun1> void
+
+(* Deprecated, removal bats-lang/promise#76 (keyword: promise-disposer):
+   use the _with_disposer forms. Frees a payload no consumer took. Each payload type implements it:
    nothing for a value with nothing to free (int, Int and bool here),
    a free for a linear one (a datavtype, a blob). It is read where a
    value enters a promise (create, resolved, ret) and kept with the
@@ -47,6 +57,24 @@ dispose
    Creation
    ============================================================ *)
 
+(* A datavtype that rides a promise comes with a disposer next to its
+   declaration, which frees every part of the value (a list or a tree
+   by a loop or a recursion with a termination metric), and passes it
+   where the promise is made: no module implements dispose. *)
+#pub fun{a:vt@ype}
+create_with_disposer
+  (free: promise_disposer(a)): @(promise(a, Pending), resolver(a))
+
+#pub fun{a:vt@ype}
+resolved_with_disposer
+  (v: a, free: promise_disposer(a)): promise(a, Resolved)
+
+#pub fun{a:vt@ype}
+ret_with_disposer
+  (v: a, free: promise_disposer(a)): promise(a, Chained)
+
+(* Deprecated, removal bats-lang/promise#76 (keyword: promise-disposer):
+   these read the template dispose. *)
 #pub fun{a:vt@ype}
 create
   (): @(promise(a, Pending), resolver(a))
@@ -177,9 +205,8 @@ local
 (* What runs when a pending promise's value arrives. *)
 vtypedef cont(a:vt@ype) = (a) -<lincloptr1> void
 
-(* What frees a value nobody took: the payload type's dispose, read
-   where the value enters (so no other module needs the template) *)
-typedef disposer(a:vt@ype) = (a) -> void
+(* What frees a value nobody took, given where the value enters *)
+typedef disposer(a:vt@ype) = promise_disposer(a)
 
 (* The cell a pending promise shares with its resolver. refs counts the
    live handles (2 from create: the promise and the resolver); the last
@@ -294,16 +321,25 @@ in
 (* --- Creation --- *)
 
 implement{a}
-create() = let
-  val c = CELL{a}(2, None_vt{a}(), None_vt{cont(a)}(), dispose<a>)
+create_with_disposer(free) = let
+  val c = CELL{a}(2, None_vt{a}(), None_vt{cont(a)}(), free)
   val r = $UNSAFE begin $UNSAFE.castvwtp1{cell(a)}(c) end
 in @(PendingCell(c), r) end
 
 implement{a}
-resolved(v) = ResolvedValue(v, dispose<a>)
+resolved_with_disposer(v, free) = ResolvedValue(v, free)
 
 implement{a}
-ret(v) = ChainedValue(v, dispose<a>)
+ret_with_disposer(v, free) = ChainedValue(v, free)
+
+implement{a}
+create() = create_with_disposer<a>(dispose<a>)
+
+implement{a}
+resolved(v) = resolved_with_disposer<a>(v, dispose<a>)
+
+implement{a}
+ret(v) = ret_with_disposer<a>(v, dispose<a>)
 
 (* --- Resolution --- *)
 
