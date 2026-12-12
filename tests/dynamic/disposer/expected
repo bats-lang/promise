@@ -1,0 +1,15 @@
+length 0
+discarded-then-resolved 0
+resolved-then-discarded 0
+ready-discarded 0
+taken 0
+length 1
+discarded-then-resolved 1
+resolved-then-discarded 1
+ready-discarded 2
+taken 2
+length 5
+discarded-then-resolved 5
+resolved-then-discarded 5
+ready-discarded 10
+taken 10
