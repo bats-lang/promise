@@ -5,7 +5,10 @@
    takes (the promise discarded before it resolved, or resolved and
    then discarded) is given to a disposer, which frees it. The forms
    with a _with_disposer name take the disposer as an argument (the
-   convention: promise-disposer, keyword in CLAUDE.md); the forms
+   convention, keyword promise-disposer: a datavtype that rides a
+   promise comes with a disposer next to its declaration, which frees
+   every part of the value, a list by a loop or a recursion with a
+   termination metric; it is passed where the promise is made); the forms
    without it read the template dispose, which each payload type
    implements (deprecated, removal bats-lang/promise#76). *)
 (* State machine: Pending -> Resolved -> Chained *)

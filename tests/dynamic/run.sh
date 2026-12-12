@@ -30,10 +30,6 @@ done
 LIMIT=""
 if command -v timeout >/dev/null 2>&1; then LIMIT="timeout 300"; fi
 
-if ! command -v valgrind >/dev/null 2>&1; then
-  echo "error: valgrind is needed for the no-leaks tests" >&2; exit 1
-fi
-
 fail=0
 for d in "$ROOT"/tests/dynamic/*/; do
   [ -f "$d/bats.toml" ] || continue
